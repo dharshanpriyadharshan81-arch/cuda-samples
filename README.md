@@ -1,6 +1,6 @@
 # CUDA Samples
 
-Samples for CUDA Developers which demonstrates features in CUDA Toolkit. This version supports [CUDA Toolkit 13.5](https://developer.nvidia.com/cuda-downloads).
+Samples for CUDA Developers which demonstrates features in CUDA Toolkit. This version supports [CUDA Toolkit 13.1](https://developer.nvidia.com/cuda-downloads).
 
 ## Release Notes
 
@@ -28,7 +28,9 @@ Without using git the easiest way to use these samples is to download the zip fi
 
 ## Building CUDA Samples
 
-The CUDA Samples are built using CMake. Follow the instructions below for building on Linux, Windows, natively on Tegra, and for cross-compilation to Automotive Linux and QNX.
+### Building CUDA Samples
+
+The CUDA Samples are built using CMake. Follow the instructions below for building on Linux, Windows, and for cross-compilation to Tegra devices.
 
 ### Linux
 
@@ -49,27 +51,7 @@ Build the samples:
 ```
 make -j$(nproc)
 ```
-
-By default, samples are compiled for all GPU architectures supported by this release. If you only need to target a specific GPU, you can override this to build for a single architecture and reduce build time considerably:
-```
-cmake -DCMAKE_CUDA_ARCHITECTURES=<arch> ..
-```
-Replace `<arch>` with your GPU's SM version (e.g. `90` for sm_90).
-
-Run the samples from their respective directories in the build folder.
-
-### Building a Single Sample
-
-To build just one sample, configure CMake from within the sample's directory. You must explicitly specify a GPU architecture — standalone builds have no top-level default:
-
-```bash
-cd cpp/<category>/<sampleName>
-mkdir -p build && cd build
-cmake -DCMAKE_CUDA_ARCHITECTURES=<arch> ..
-make
-```
-
-Replace `<arch>` with your GPU's SM version (e.g. `90` for sm_90).
+Run the samples from their respective directories in the build folder. You can also follow this process from and subdirectory of the samples repo, or from within any individual sample.
 
 ### Windows
 
@@ -113,30 +95,26 @@ To build these samples, set the variables either on the command line or through 
 cmake -DBUILD_TEGRA=True ..
 ```
 
-### Native Building on Tegra Platforms
+### Cross-Compilation for Tegra Platforms
 
-Build on the Tegra device itself (Jetson L4T or Drive OS Linux). Do not pass a CMake toolchain file; the compilers on the board already target aarch64 Linux. Cross compilation from x86 is covered in the Automotive Linux and QNX sections below.
+Install the NVIDIA toolchain and cross-compilation environment for Tegra devices as described in the Tegra Development Guide.
 
-Ensure that CMake (version 3.20 or later) and the CUDA toolkit are installed on the device. Then, from the repository root:
+Ensure that CMake (version 3.20 or later) is installed.
 
+Navigate to the root of the cloned repository and create a build directory:
 ```
 mkdir build && cd build
-cmake .. -DBUILD_TEGRA=True \
-  -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc \
-  -DCMAKE_CUDA_ARCHITECTURES=<arch>
+```
+Configure the project with CMake, specifying the Tegra toolchain file. And you can use -DTARGET_FS to point to the target file system root path for necessary include and library files:
+```
+cmake .. -DCMAKE_TOOLCHAIN_FILE=../cmake/toolchains/toolchain-aarch64-linux.cmake -DTARGET_FS=/path/to/target/system/file/system
+```
+Build the samples:
+```
 make -j$(nproc)
 ```
+Transfer the built binaries to the Tegra device and execute them there.
 
-Replace `<arch>` with the GPU SM version (`87` for Orin, `110` for Thor). 
-
-On some Drive OS installs the toolkit keeps headers and libraries only under a chip-suffixed directory such as `targets/aarch64-linux-thor`, and nvcc's default target directory does not find them. In that case add the matching flag (use the directory name that exists under `/usr/local/cuda/targets/`):
-
-```
-cmake .. -DBUILD_TEGRA=True \
-  -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc \
-  -DCMAKE_CUDA_ARCHITECTURES=110 \
-  -DCMAKE_CUDA_FLAGS="--target-directory aarch64-linux-thor"
-```
 
 ### Cross Building for Automotive Linux Platforms from the DriveOS Docker containers
 
@@ -156,7 +134,7 @@ Mount the filesystem by running the following command:
 $ mount /drive/drive-linux/filesystem/targetfs-images/dev_nsr_desktop_ubuntu-24.04_thor_rfs.img /drive/temp
 ```
 
-Configure the project by running the following cmake command. Replace `cuda-XX.X` with the CUDA version on the target filesystem, and `aarch64-linux-thor` with the directory name that exists under `targets/` (on both the host toolkit and the mounted RFS):
+Configure the project by running the following cmake command:
 
 ```
 $ mkdir build && cd build
@@ -164,9 +142,8 @@ $ cmake .. -DBUILD_TEGRA=True \
   -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc \
   -DCMAKE_TOOLCHAIN_FILE=../cmake/toolchains/toolchain-aarch64-linux.cmake \
   -DTARGET_FS=/drive/temp \
-  -DCMAKE_CUDA_FLAGS="--target-directory aarch64-linux-thor" \
-  -DCMAKE_LIBRARY_PATH=/drive/temp/usr/local/cuda-XX.X/targets/aarch64-linux-thor/lib/ \
-  -DCMAKE_INCLUDE_PATH=/drive/temp/usr/local/cuda-XX.X/targets/aarch64-linux-thor/include/
+  -DCMAKE_LIBRARY_PATH=/drive/temp/usr/local/cuda-13.1/thor/lib64/ \
+  -DCMAKE_INCLUDE_PATH=/drive/temp/usr/local/cuda-13.1/thor/include/
 ```
 
 Please note that the following libraries are not pre-installed in the DriveOS dev-nsr target filesystem:
@@ -182,77 +159,33 @@ $ make -j$(nproc) --ignore-errors # or --keep-going
 ```
 
 ```
-# In cpp/5_Domain_Specific/CMakeLists.txt
+# In Samples/5_Domain_Specific/CMakeList.txt
 # add_subdirectory(simpleGL)
 # add_subdirectory(simpleVulkan)
 # add_subdirectory(simpleVulkanMMAP)
 
-# In cpp/8_Platform_Specific/Tegra/CMakeLists.txt
+# In Samples/8_Platform_Specific/Tegra/CMakeList.txt
 # add_subdirectory(simpleGLES_EGLOutput)
 ```
 
 ### QNX
 
-Cross-compilation for QNX with CMake is supported in the CUDA 13.0 samples release and newer.
+Cross-compilation for QNX with CMake is supported in the CUDA 13.0 samples release and newer. An example build for
+the Tegra Thor QNX platform might look like this:
 
-Set up the QNX SDP paths:
-
-```bash
-export QNX_HOST=/path/to/qnx/host
-export QNX_TARGET=/path/to/qnx/target
 ```
+$ mkdir build
+$ cd build
 
-Build the samples for the Tegra Thor QNX platform. Replace `aarch64-qnx-thor` with the directory name that exists under `/usr/local/cuda/targets/`:
-
-```bash
-mkdir -p build && cd build
+QNX_HOST=/path/to/qnx/host \
+QNX_TARGET=/path/to/qnx/target \
 cmake .. \
-  -DBUILD_TEGRA=True \
-  -DCMAKE_CUDA_COMPILER=/usr/local/cuda/bin/nvcc \
-  -DCMAKE_TOOLCHAIN_FILE=../cmake/toolchains/toolchain-aarch64-qnx.cmake \
-  -DTARGET_FS=/path/to/qnx/targetfs \
-  -DCMAKE_CUDA_FLAGS="--target-directory aarch64-qnx-thor" \
-  -DCMAKE_LIBRARY_PATH=/usr/local/cuda/targets/aarch64-qnx-thor/lib/stubs/ \
-  -DCMAKE_INCLUDE_PATH=/usr/local/cuda/targets/aarch64-qnx-thor/include/
-cmake --build .
+-DBUILD_TEGRA=True \
+-DCMAKE_CUDA_COMPILER=/usr/local/cuda-safe-13.0/bin/nvcc \
+-DCMAKE_TOOLCHAIN_FILE=../cmake/toolchains/toolchain-aarch64-qnx.cmake \
+-DCMAKE_LIBRARY_PATH=/usr/local/cuda-safe-13.0/thor/targets/aarch64-qnx/lib/stubs/ \
+-DCMAKE_INCLUDE_PATH=/usr/local/cuda-safe-13.0/thor/targets/aarch64-qnx/include/
 ```
-
-`TARGET_FS` is the QNX target filesystem of your board. The `cudaNvSci` sample needs it, because the NvSci headers and libraries ship with the target filesystem and not with the CUDA toolkit. Without `TARGET_FS` the build reports `NvSCI not found` and skips the sample.
-
-The target filesystem is part of the NVIDIA DRIVE OS QNX SDK, which registered users download from [NVONLINE](https://partners.nvidia.com). After the SDK is installed, the filesystem is in the DRIVE OS workspace: `<NV_WORKSPACE>/drive-qnx` for the standard SDK and `<NV_WORKSPACE>/drive-qnx-safety` for the safety SDK. See the [DRIVE OS documentation](https://docs.nvidia.com/drive/) for the installation guides.
-
-For both QNX toolchains the build looks for `nvscibuf.h` in `<TARGET_FS>/include`, `<TARGET_FS>/../include` and `<TARGET_FS>/usr/include`, and for `libnvscibuf.so` in `<TARGET_FS>/lib-target`, `<TARGET_FS>/usr/libnvidia` and `<TARGET_FS>/usr/lib`. If your filesystem uses a different layout, set `NVSCIBUF_INCLUDE_DIR`, `NVSCISYNC_INCLUDE_DIR`, `NVSCIBUF_LIBRARY` and `NVSCISYNC_LIBRARY` on the cmake command line instead.
-
-### QNX Safety (CUDA Safe toolkit)
-
-Cross-compilation for **QNX Safety** uses the CUDA Safe toolkit (for example `/usr/local/cuda-XX.X-safe`).
-
-Set up the QNX SDP and Safe toolkit paths:
-
-```bash
-export QNX_HOST=/path/to/qnx/host
-export QNX_TARGET=/path/to/qnx/target
-export CUDA_PATH=/usr/local/cuda-XX.X-safe
-export PATH=$CUDA_PATH/nvvm/bin:$PATH
-```
-
-Build a single sample (standalone configure from the sample directory).
-
-```bash
-mkdir -p build && cd build
-cmake .. \
-  -DCMAKE_TOOLCHAIN_FILE=../../../cmake/toolchains/toolchain-aarch64-qnx-safe.cmake \
-  -DCMAKE_CUDA_COMPILER=$CUDA_PATH/bin/nvcc \
-  -DCMAKE_CUDA_ARCHITECTURES=110 \
-  -DTARGET_FS=/path/to/qnx/safety/targetfs
-cmake --build .
-```
-
-The safe toolchain sets `-safety-compat`, links shared `libcudart` and `libcuda`, and uses QNX `q++` as the CUDA host compiler (`CMAKE_CUDA_HOST_COMPILER`). Set `CMAKE_CUDA_ARCHITECTURES` to match your GPU (`87` for Orin, `110` for Thor).
-
-Supported QNX Safety samples: `matrixMul`, `cudaNvSci` and all samples in `cpp/10_Safety` directory.
-
-`TARGET_FS` is only needed for `cudaNvSci`, which links the NvSci libraries from the safety target filesystem (`<NV_WORKSPACE>/drive-qnx-safety`, part of the DRIVE OS QNX Safety SDK). `matrixMul` and `sharedCtx` build without it. The NvSci search paths are the same as for the standard QNX build above.
 
 ### Forward Compatibility
 
@@ -261,30 +194,6 @@ To build samples with new CUDA Toolkit(CUDA 13.0 or later) and UMD(Version 580 o
 ```
 cmake -DCMAKE_PREFIX_PATH=/usr/local/cuda/lib64/stubs/ ..
 ```
-
-## CUDA Python samples
-
-The repository includes **Python** examples under the [`python/`](./python) directory. **These samples are cuda.core–focused:** they use [CUDA Python](https://nvidia.github.io/cuda-python/), with [`cuda.core`](https://nvidia.github.io/cuda-python/cuda-core/latest/) for devices, programs, launches, and memory, alongside NumPy, CuPy, or framework interop where each sample notes.
-
-**Layout (same themes as the C++ samples):**
-
-| Directory | Contents |
-|-----------|----------|
-| `python/1_GettingStarted/` | Introductory scripts (e.g. `vectorAdd`, `deviceQuery`, `systemInfo`, image blur with unified memory, NumPy vs CuPy). |
-| `python/2_CoreConcepts/` | Algorithms and techniques (e.g. reductions, histograms, FFT, stream overlap, `memoryResources`, `cudaGraphs`, `jitLtoLinking`, `tmaTensorMap`). |
-| `python/3_FrameworkInterop/` | Integration with PyTorch and TensorFlow. |
-| `python/4_DistributedComputing/` | Multi-GPU, peer-to-peer, and IPC patterns (`ipcMemoryPool`). |
-| `python/Utilities/` | Shared helpers imported by some samples. |
-
-**How to run:** The top-level CMake build does **not** compile these samples. For each sample, use a Python 3.10+ environment with a matching [CUDA Toolkit](https://developer.nvidia.com/cuda-downloads) (the samples target CUDA 13.x and document exact package pins in `requirements.txt`):
-
-```bash
-cd python/<category>/<sampleName>
-pip install -r requirements.txt
-python <sampleScript>.py
-```
-
-Use each sample’s `README.md` for prerequisites, CLI options, and expected output.
 
 ## Install Samples
 
@@ -363,7 +272,7 @@ the following command line arguments:
 
 | Switch     | Purpose                                                                                                        | Example                 |
 | ---------- | -------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| --dir      | Specify the root directory to search for executables (recursively)                                             | --dir ./build/cpp   |
+| --dir      | Specify the root directory to search for executables (recursively)                                             | --dir ./build/Samples   |
 | --config   | JSON configuration file for executable arguments                                                               | --config test_args.json |
 | --output   | Output directory for test results (stdout saved to .txt files - directory will be created if it doesn't exist) | --output ./test         |
 | --args     | Global arguments to pass to all executables (not currently used)                                               | --args arg_1 arg_2 ...  |
@@ -488,7 +397,7 @@ make -j$(nproc)
 Now, return to the samples root directory and run the test script:
 ```bash
 cd ..
-python3 run_tests.py --output ./test --dir ./build/cpp --config test_args.json
+python3 run_tests.py --output ./test --dir ./build/Samples --config test_args.json
 ```
 
 If all applications run successfully, you will see something similar to this (the specific number of samples will depend on your build type
@@ -516,35 +425,32 @@ incorrectly on your system.
 
 ## Samples list
 
-### [0. Introduction](./cpp/0_Introduction/README.md)
+### [0. Introduction](./Samples/0_Introduction/README.md)
 Basic CUDA samples for beginners that illustrate key concepts with using CUDA and CUDA runtime APIs.
 
-### [1. Utilities](./cpp/1_Utilities/README.md)
+### [1. Utilities](./Samples/1_Utilities/README.md)
 Utility samples that demonstrate how to query device capabilities and measure GPU/CPU bandwidth.
 
-### [2. Concepts and Techniques](./cpp/2_Concepts_and_Techniques/README.md)
+### [2. Concepts and Techniques](./Samples/2_Concepts_and_Techniques/README.md)
 Samples that demonstrate CUDA related concepts and common problem solving techniques.
 
-### [3. CUDA Features](./cpp/3_CUDA_Features/README.md)
+### [3. CUDA Features](./Samples/3_CUDA_Features/README.md)
 Samples that demonstrate CUDA Features (Cooperative Groups, CUDA Dynamic Parallelism, CUDA Graphs etc).
 
-### [4. CUDA Libraries](./cpp/4_CUDA_Libraries/README.md)
+### [4. CUDA Libraries](./Samples/4_CUDA_Libraries/README.md)
 Samples that demonstrate how to use CUDA platform libraries (NPP, NVJPEG, NVGRAPH cuBLAS, cuFFT, cuSPARSE, cuSOLVER and cuRAND).
 
-### [5. Domain Specific](./cpp/5_Domain_Specific/README.md)
+### [5. Domain Specific](./Samples/5_Domain_Specific/README.md)
 Samples that are specific to domain (Graphics, Finance, Image Processing).
 
-### [6. Performance](./cpp/6_Performance/README.md)
+### [6. Performance](./Samples/6_Performance/README.md)
 Samples that demonstrate performance optimization.
 
-### [7. libNVVM](./cpp/7_libNVVM/README.md)
+### [7. libNVVM](./Samples/7_libNVVM/README.md)
 Samples that demonstrate the use of libNVVVM and NVVM IR.
 
-### [8. Platform Specific](./cpp/8_Platform_Specific/Tegra/README.md)
+### [8. Platform Specific](./Samples/8_Platform_Specific/Tegra/README.md)
 Samples that are specific to certain platforms (Tegra, cuDLA, NvMedia, NvSci, OpenGL ES).
-
-### [9. CUDA Tile](./cpp/9_CUDA_Tile/README.md)
-Samples that demonstrate how to use CUDA Tile C++.
 
 ## Dependencies
 
@@ -590,7 +496,7 @@ OpenGL ES is an embedded systems graphics library used for 2D and 3D rendering. 
 
 #### Freeglut
 
-Freeglut is an open-source software library that serves as a replacement for the original OpenGL Utility Toolkit (GLUT). Its primary purpose is to make it easier for developers to create and manage windows containing OpenGL contexts, as well as handle input from devices like the mouse, keyboard, and joystick, across a wide range of platforms. To set up Freeglut on a Windows on ARM system, you need to download the source from [Freeglut website](https://freeglut.sourceforge.net/), build freeglut on your system, and copy the freeglut.lib into the folder `./Common/lib/x64` and copy the freeglut.dll file into the `./bin/win64/${BUILD_TYPE}` execution folder.
+Freeglut is an open-source software library that serves as a replacement for the original OpenGL Utility Toolkit (GLUT). Its primary purpose is to make it easier for developers to create and manage windows containing OpenGL contexts, as well as handle input from devices like the mouse, keyboard, and joystick, across a wide range of platforms. To set up Freeglut on a Windowson on ARM system, you need to download the source from [Freeglut website](https://freeglut.sourceforge.net/), build freeglut on your system, and copy the freeglut.lib into the folder `./Common/lib/x64` and copy the freeglut.dll file into the `./bin/win64/${BUILD_TYPE}` execution folder.
 
 #### Vulkan
 
@@ -608,7 +514,7 @@ To set up GLFW on a Windows system, Download the pre-built binaries from [GLFW w
 
 #### OpenMP
 
-OpenMP is an API for multiprocessing programming. OpenMP can be installed using your Linux distribution's package manager system. It usually comes preinstalled with GCC. It can also be found at the [OpenMP website](http://openmp.org/). For compilers such as clang, make sure OpenMP is enabled when building LLVM by including `openmp` in `LLVM_ENABLE_PROJECTS`. If you use clang (from an installed prefix or directly from an LLVM build tree) with OpenMP enabled, set CMAKE_CXX_COMPILER and CMAKE_CUDA_HOST_COMPILER to that clang++ and let CMake detect OpenMP; extra OpenMP_* CMake variables are usually not needed. When using clang++ directly from an LLVM build tree, you may need to copy the generated `omp.h` into the `include/` directory under the path reported by `clang++ --print-resource-dir` before building the samples. When using an installed clang with OpenMP, if you see libomp.so: cannot open shared object file at runtime, add the directory that contains libomp.so to LD_LIBRARY_PATH (or configure it via ld.so.conf.d) so the dynamic linker can locate the OpenMP runtime.
+OpenMP is an API for multiprocessing programming. OpenMP can be installed using your Linux distribution's package manager system. It usually comes preinstalled with GCC. It can also be found at the [OpenMP website](http://openmp.org/). For compilers such as clang, `libomp.so` and other components for LLVM must be installed separated. You will also need to set additional flags in your CMake configuration files, such as: `-DOpenMP_CXX_FLAGS="-fopenmp=libomp" -DOpenMP_CXX_LIB_NAMES="omp" -DOpenMP_omp_LIBRARY="/path/to/libomp.so"`.
 
 #### Screen
 
@@ -698,11 +604,6 @@ NVJPEG library provides high-performance, GPU accelerated JPEG decoding function
 
 NVRTC (CUDA RunTime Compilation) is a runtime compilation library for CUDA C++.
 
-#### NVJITLINK
-
-NVJITLINK is a CUDA runtime library that links multiple GPU device code objects at runtime and enables just‑in‑time link‑time optimization (JIT LTO).
-It can take device code from tools such as NVCC and NVRTC, link and optimize it on the fly, and produce the final GPU binary.For more details, see: https://docs.nvidia.com/cuda/nvjitlink/index.html
-
 #### Stream Priorities
 
 Stream Priorities allows the creation of streams with specified priorities. Stream Priorities is only available on GPUs with SM architecture of 3.5 or above.
@@ -735,7 +636,7 @@ Answers to frequently asked questions about CUDA can be found at http://develope
 
 ## References
 
-*   [CUDA Programming Guide](https://docs.nvidia.com/cuda/cuda-programming-guide/index.html)
+*   [CUDA Programming Guide](http://docs.nvidia.com/cuda/cuda-c-programming-guide/index.html)
 *   [Accelerated Computing Blog](https://developer.nvidia.com/blog/?tags=accelerated-computing)
 
 ## Attributions
